@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Gbee — preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,700&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --gold: #e2b340; --ink: #f4efe6; --bg: #0a0e0c; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: Outfit, system-ui, sans-serif;
+    background: #07080c;
+    color: var(--ink);
+  }
+  .stage {
+    position: relative;
+    height: 100dvh;
+    overflow: hidden;
+    background: #12151c;
+  }
+  .city {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.16;
+    filter: saturate(0.4);
+    transition: opacity 0.7s ease, filter 0.7s ease;
+  }
+  .stage.play .city { opacity: 1; filter: none; }
+  nav {
+    position: absolute;
+    z-index: 30;
+    top: 0; left: 0; right: 0;
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: max(12px, env(safe-area-inset-top)) 12px 8px;
+  }
+  nav button {
+    border: 0;
+    border-radius: 12px;
+    padding: 8px 14px;
+    font: 700 14px Outfit, system-ui, sans-serif;
+    color: var(--ink);
+    background: rgba(255,255,255,0.1);
+    white-space: nowrap;
+  }
+  nav button.on { background: var(--gold); color: #14110a; }
+  .sheet {
+    position: absolute;
+    z-index: 10;
+    left: 0; right: 0; top: 0;
+    bottom: 34%;
+    padding: calc(max(12px, env(safe-area-inset-top)) + 52px) 16px 0;
+    transition: transform 0.7s ease-in;
+  }
+  .stage.play .sheet { transform: translateY(-120%); }
+  article {
+    height: 100%;
+    overflow: auto;
+    background: var(--bg);
+    border-radius: 18px;
+    padding: 18px 16px 22px;
+    box-shadow: 0 16px 50px rgba(0,0,0,0.45);
+  }
+  .kicker { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: #2e9b5a; }
+  h1, h2 { font-family: Fraunces, Georgia, serif; color: var(--gold); font-weight: 700; }
+  h1 { font-size: 28px; line-height: 1.15; margin: 6px 0; }
+  h2 { font-size: 22px; margin-bottom: 8px; }
+  .tag { color: #c4a574; }
+  .muted { color: #b8ae9a; margin-top: 10px; }
+  .row { display: flex; gap: 8px; margin-top: 14px; }
+  .row button, .gold {
+    border-radius: 8px;
+    padding: 8px 12px;
+    font: 700 12px Outfit, system-ui, sans-serif;
+  }
+  .fill { background: var(--gold); color: #14110a; border: 0; }
+  .line { background: transparent; color: var(--gold); border: 1px solid var(--gold); }
+  ol, ul { margin: 10px 0 0 18px; color: #b8ae9a; }
+  li { margin: 6px 0; }
+  li b, dt { color: var(--ink); }
+  dt { margin-top: 12px; }
+  dd { color: #b8ae9a; }
+  .heroes {
+    position: absolute;
+    z-index: 20;
+    left: 0; right: 0; bottom: 0;
+    height: 34%;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-around;
+    padding: 0 8px 8px;
+  }
+  .heroes button {
+    background: none;
+    border: 0;
+    color: var(--gold);
+    font: 700 11px Outfit, system-ui, sans-serif;
+    letter-spacing: 0.08em;
+    width: 30%;
+    cursor: pointer;
+  }
+  .heroes img {
+    width: 100%;
+    height: 28vh;
+    object-fit: contain;
+    object-position: center bottom;
+    filter: drop-shadow(0 8px 12px rgba(0,0,0,0.55));
+  }
+  .playnote {
+    position: absolute;
+    z-index: 15;
+    left: 16px; right: 16px; top: 72px;
+    color: #f4efe6;
+    font-weight: 700;
+    text-shadow: 0 1px 2px #000;
+    opacity: 0;
+    transition: opacity 0.4s 0.35s;
+  }
+  .stage.play .playnote { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <img class="city" src="gbee/overlook.jpg" alt="">
+  <nav id="nav"></nav>
+  <p class="playnote">The page is up. The game is yours.</p>
+  <div class="sheet"><article id="copy"></article></div>
+  <div class="heroes">
+    <button type="button" data-hero="apps"><img src="gbee/apps-cut.png" alt="Apps"><div>APPS</div></button>
+    <button type="button" data-hero="tech"><img src="gbee/tech-cut.png" alt="Tech"><div>TECH</div></button>
+    <button type="button" data-hero="games"><img src="gbee/games-cut.png" alt="Games"><div>GAMES</div></button>
+  </div>
+</div>
+<script>
+const pages = ["home", "about", "join", "prizes", "faq"];
+const labels = { home: "Home", about: "About", join: "Join", prizes: "Prizes", faq: "FAQ" };
+const cycle = ["GAME", "APPS", "TECH"];
+const heads = ["GAMES", "APPS", "TECH"];
+let place = "home";
+let tick = 0;
+
+const copy = {
+  home: () => `
+    <p class="kicker">Tech Absolute presents</p>
+    <h1>${cycle[tick]} Gbee<br>Game Jam</h1>
+    <p class="tag">for the love of the game</p>
+    <div class="row">
+      <button class="fill" data-go="join">Join Discord</button>
+      <button class="line" data-go="prizes">See prizes</button>
+    </div>`,
+  about: () => `
+    <h2>Africa builds ${heads[tick]}</h2>
+    <p class="muted">Game Gbee is a pan-African game jam series starting in Ghana and expanding across the continent. Create games inspired by African stories, cultures, and futures. Open to developers, artists, designers, and musicians of all skill levels.</p>
+    <p class="muted">First jam lands in Ghana. Then Nigeria, Abidjan, and beyond.</p>`,
+  prizes: () => `
+    <h2>Prizes</h2>
+    <p class="muted">Cash prizes for the top three teams of the first Ghana jam.</p>
+    <ul>
+      <li><b>1st place · GHC 30,000.</b> Champion of the first Game Gbee jam</li>
+      <li><b>2nd place · GHC 15,000.</b> Outstanding creativity and execution</li>
+      <li><b>3rd place · GHC 5,000.</b> Strong vision and polish</li>
+    </ul>`,
+  join: () => `
+    <h2>How to join</h2>
+    <ol>
+      <li><b>Join the Discord.</b> Get updates, form teams, and ask questions.</li>
+      <li><b>Build during the jam.</b> Create a game around the theme. Any engine, any team size.</li>
+      <li><b>Submit on itch.io.</b> Upload your game before the deadline.</li>
+      <li><b>Vote and celebrate.</b> Community voting and prizes.</li>
+    </ol>`,
+  faq: () => `
+    <h2>FAQ</h2>
+    <dl>
+      <dt>Who can participate?</dt>
+      <dd>Anyone. Solo or team. Beginners welcome. Open to creators across Africa and the diaspora.</dd>
+      <dt>When is the first jam?</dt>
+      <dd>Dates for the Ghana event will be announced soon. Join Discord to be first to know.</dd>
+      <dt>What about the theme?</dt>
+      <dd>Theme revealed shortly before the jam. It will encourage African-inspired ideas.</dd>
+      <dt>Where do I submit?</dt>
+      <dd>Submissions go through itch.io. Full instructions on Discord.</dd>
+      <dt>Is there a cost?</dt>
+      <dd>No. Participation is free.</dd>
+    </dl>`
+};
+
+function render() {
+  document.getElementById("nav").innerHTML = pages.map((id) =>
+    `<button type="button" data-page="${id}" class="${id === place ? "on" : ""}">${labels[id]}</button>`
+  ).join("") + `<button type="button" data-page="home">Back</button>`;
+  document.getElementById("copy").innerHTML = copy[place]();
+}
+
+document.getElementById("stage").addEventListener("click", (event) => {
+  const page = event.target.closest("[data-page]");
+  const go = event.target.closest("[data-go]");
+  const hero = event.target.closest("[data-hero]");
+  if (page || go) {
+    place = (page || go).dataset.page || (page || go).dataset.go;
+    document.getElementById("stage").classList.remove("play");
+    render();
+    return;
+  }
+  if (hero) document.getElementById("stage").classList.add("play");
+});
+
+setInterval(() => { tick = (tick + 1) % 3; if (!document.getElementById("stage").classList.contains("play")) render(); }, 2200);
+render();
+</script>
+</body>
+</html>
